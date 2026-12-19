@@ -401,7 +401,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 16px 24px;color:var(--muted);fon
     <div class="fxgrid" id="fxgrid"></div>
     <details class="help"><summary>Comprendre</summary>
       <p><b>Mute</b> coupe un instrument, <b>Solo</b> n'écoute que lui (on peut en mettre plusieurs en solo). Le niveau règle son volume dans le mélange.</p>
-      <p>Les effets sont en <b>insert</b> : tout le son de l'instrument les traverse, dans l'ordre saturation → phaser → flanger → chorus → trémolo → delay. La <b>réverb</b>, elle, est en <b>envoi</b> : on envoie une partie du son de chaque instrument dans une seule réverb commune, comme dans un studio.</p>
+      <p>Les effets sont en <b>insert</b> : tout le son de l'instrument les traverse, dans l'ordre saturation → phaser → flanger → chorus → trémolo → delay. Avec <b>♩ Tempo</b>, la vitesse d'un effet ou le temps du delay devient une <b>valeur rythmique</b> calée sur le tempo (de 4 mesures à la triple croche, avec pointées et triolets) : à 120, une noire dure 0,5 s, une croche 250 ms. La <b>réverb</b>, elle, est en <b>envoi</b> : on envoie une partie du son de chaque instrument dans une seule réverb commune, comme dans un studio.</p>
     </details>
   </div>
   <div class="panel" id="perfpanel"><h2>Mode léger <select id="lightsel" aria-label="Mode léger"><option value="auto">Automatique</option><option value="on">Toujours activé</option><option value="off">Toujours désactivé</option></select></h2>
@@ -939,6 +939,13 @@ function engraveDrums(pat){
 /* ======================================================================
    MORCEAU (état sauvegardé)
    ====================================================================== */
+/* valeurs rythmiques calées sur le tempo : b = durée en temps de noire */
+const RDIV={'4m':['4 mesures',16],'2m':['2 mesures',8],'1m':['Ronde (1 mesure)',4],'2.':['Blanche pointée',3],'2':['Blanche',2],'4.':['Noire pointée',1.5],
+  c4:['Noire',1],'4t':['Triolet de noires',2/3],c8d:['Croche pointée',.75],c8:['Croche',.5],'8t':['Triolet de croches',1/3],'16':['Double croche',.25],'16t':['Triolet de doubles',1/6],'32':['Triple croche',.125]};
+const RLIST={time:['2','4.','c4','4t','c8d','c8','8t','16','16t','32'], rate:['4m','2m','1m','2.','2','4.','c4','4t','c8d','c8','8t','16','16t','32']};
+const synced=x=>x&&x.sync&&x.sync!=='libre'&&RDIV[x.sync];
+const rTime=id=>Math.min(1.9,RDIV[id][1]*60/SONG.bpm), rRate=id=>SONG.bpm/60/RDIV[id][1];
+const fxRate=x=>synced(x)?rRate(x.sync):x.rate;
 const DEF_FX = () => ({sat:{on:false,drive:.4,mix:.8}, phaser:{on:false,rate:.4,depth:.7,fb:.5}, flanger:{on:false,rate:.25,depth:.6,fb:.6},
   chorus:{on:false,rate:.6,depth:.5,mix:.5}, trem:{on:false,rate:5,depth:.6}, delay:{on:false,sync:'c8d',time:.35,fb:.35,mix:.3}});
 // toucher : 1 = note, 2 = accent, 3 = note fantôme (très légère)
@@ -1035,11 +1042,11 @@ function makeRack(){
     rewire();
     const A=S.sat; if(F.sat.drive!==lastDrive){ const P=satParams(F.sat.drive); s(A.pre.gain,P.g); s(A.satPost.gain,P.post); s(A.mid.gain,P.mid); s(A.cab.frequency,P.lp); lastDrive=F.sat.drive; }
     s(A.satDry.gain,F.sat.on?1-F.sat.mix:1); s(A.satWet.gain,F.sat.on?F.sat.mix:0);
-    const P=S.phaser; s(P.phLfo.frequency,F.phaser.rate); s(P.phAmt.gain,F.phaser.depth*2400); s(P.phFb.gain,F.phaser.on?F.phaser.fb*.85:0); s(P.phWet.gain,F.phaser.on?.7:0); s(P.phDry.gain,F.phaser.on?.7:1);
-    const Fl=S.flanger; s(Fl.flLfo.frequency,F.flanger.rate); s(Fl.flAmt.gain,F.flanger.depth*.0035); s(Fl.flFb.gain,F.flanger.on?F.flanger.fb*.9:0); s(Fl.flWet.gain,F.flanger.on?.7:0); s(Fl.flDry.gain,F.flanger.on?.7:1);
-    const C=S.chorus; s(C.chLfo.frequency,F.chorus.rate); s(C.lL.gain,F.chorus.depth*.006); s(C.lR.gain,-F.chorus.depth*.006); s(C.chWet.gain,F.chorus.on?F.chorus.mix:0); s(C.chDry.gain,F.chorus.on?1-F.chorus.mix*.4:1);
-    const T=S.trem, td=F.trem.on?F.trem.depth*.5:0; s(T.trLfo.frequency,F.trem.rate); s(T.i.gain,1-td); s(T.trAmt.gain,td);
-    const D=S.delay, beat=60/SONG.bpm, dt=F.delay.sync==='c8'?beat/2:F.delay.sync==='c8d'?beat*.75:F.delay.sync==='c4'?beat:F.delay.time;
+    const P=S.phaser; s(P.phLfo.frequency,fxRate(F.phaser)); s(P.phAmt.gain,F.phaser.depth*2400); s(P.phFb.gain,F.phaser.on?F.phaser.fb*.85:0); s(P.phWet.gain,F.phaser.on?.7:0); s(P.phDry.gain,F.phaser.on?.7:1);
+    const Fl=S.flanger; s(Fl.flLfo.frequency,fxRate(F.flanger)); s(Fl.flAmt.gain,F.flanger.depth*.0035); s(Fl.flFb.gain,F.flanger.on?F.flanger.fb*.9:0); s(Fl.flWet.gain,F.flanger.on?.7:0); s(Fl.flDry.gain,F.flanger.on?.7:1);
+    const C=S.chorus; s(C.chLfo.frequency,fxRate(F.chorus)); s(C.lL.gain,F.chorus.depth*.006); s(C.lR.gain,-F.chorus.depth*.006); s(C.chWet.gain,F.chorus.on?F.chorus.mix:0); s(C.chDry.gain,F.chorus.on?1-F.chorus.mix*.4:1);
+    const T=S.trem, td=F.trem.on?F.trem.depth*.5:0; s(T.trLfo.frequency,fxRate(F.trem)); s(T.i.gain,1-td); s(T.trAmt.gain,td);
+    const D=S.delay, dt=synced(F.delay)?rTime(F.delay.sync):F.delay.time;
     D.dl.delayTime.setTargetAtTime(Math.min(1.9,dt),now,.05); s(D.dlFb.gain,F.delay.fb); s(D.dlWet.gain,F.delay.on?F.delay.mix:0);
   }
   rewire();
@@ -1344,7 +1351,7 @@ TONICS.forEach(([n],i)=>$('tonic').add(new Option(n,i)));
 Object.entries(MODES).forEach(([k,m])=>{ $('mode').add(new Option(m.n,k)); $('borrow').add(new Option(m.n,k)); });
 Object.entries(STYLES).forEach(([k,s])=>$('style').add(new Option(s.nom,k)));
 $('play').onclick=()=>playing?stop():start(); $('fab').onclick=()=>playing?stop():start();
-const setBpm=v=>{ SONG.bpm=Math.max(50,Math.min(200,Math.round(v))); $('bpm').textContent=SONG.bpm; updateFX(); save(); };
+const setBpm=v=>{ SONG.bpm=Math.max(50,Math.min(200,Math.round(v))); $('bpm').textContent=SONG.bpm; updateFX(); save(); clearTimeout(setBpm.t); setBpm.t=setTimeout(()=>{ if(typeof renderFx==='function'&&$('fxgrid').children.length) renderFx(); },150); };
 $('bpmDn').onclick=()=>setBpm(SONG.bpm-1); $('bpmUp').onclick=()=>setBpm(SONG.bpm+1);
 let taps=[]; $('tap').onclick=()=>{ const n=performance.now(); taps=taps.filter(x=>n-x<2500); taps.push(n); if(taps.length>=3){ const d=(taps[taps.length-1]-taps[0])/(taps.length-1); setBpm(60000/d); } };
 $('tonic').onchange=e=>{ stampGrid(); SONG.tonic=+e.target.value; curChordKey=null; renderChords(); save(); };
@@ -1662,10 +1669,17 @@ function renderFx(){ const g=$('fxgrid'); g.innerHTML=''; $('fxname').textConten
   FXDEF.forEach(([k,n,params])=>{ const box=document.createElement('div'); box.className='fx'+(FX[k].on?'':' off');
     box.innerHTML=`<div class="fx-head"><h4>${n}</h4><button class="toggle" aria-label="Activer ${n}" aria-pressed="${FX[k].on}"></button></div>`;
     box.querySelector('.toggle').onclick=()=>{ audioOn(); FX[k].on=!FX[k].on; updateFX(); renderFx(); renderStrips(); save(); };
-    if(k==='delay'){ const sg=document.createElement('div'); sg.className='seg'; sg.style.margin='6px 0'; box.appendChild(sg);
-      seg(sg,{c8:'Croche',c8d:'Croche pointée',c4:'Noire',libre:'Libre'},()=>FX.delay.sync,v=>{ FX.delay.sync=v; updateFX(); renderFx(); },true);
-      if(FX.delay.sync==='libre') slider(box,{tmp:true,label:'Temps',min:.03,max:1.5,log:true,get:()=>FX.delay.time,set:v=>{ FX.delay.time=v; updateFX(); },fmt:F.s}); }
-    params.forEach(([label,p,min,max,log,fmt])=>slider(box,{tmp:true,key:'fx|'+fxSel+'|'+k+'|'+p,label:n+' · '+label,min,max,log,get:()=>FX[k][p],set:v=>{ FX[k][p]=v; updateFX(); },fmt:fmt||F.pct}));
+    if(k!=='sat'){ // vitesse (ou temps du delay) : libre, ou calée sur le tempo en valeur rythmique
+      const kind=k==='delay'?'time':'rate', L=RLIST[kind], x=FX[k];
+      const nearest=()=>{ const v=kind==='time'?x.time:x.rate; let b=L[0],e=1e9; L.forEach(id=>{ const d=Math.abs(Math.log((kind==='time'?rTime(id):rRate(id))/v)); if(d<e){e=d;b=id;} }); return b; };
+      const sg=document.createElement('div'); sg.className='seg'; sg.style.margin='6px 0'; box.appendChild(sg);
+      seg(sg,{tempo:'♩ Tempo',libre:'Libre'},()=>synced(x)?'tempo':'libre',v=>{ x.sync=v==='libre'?'libre':(synced(x)?x.sync:nearest()); updateFX(); renderFx(); },true);
+      const valTxt=id=>RDIV[id][0]+' · '+(kind==='time'?F.s(rTime(id)):F.lfo(rRate(id)));
+      if(synced(x)) slider(box,{tmp:true,key:'fx|'+fxSel+'|'+k+'|div',label:n+' · '+(kind==='time'?'Temps':'Vitesse'),min:0,max:L.length-1,step:1,
+        get:()=>Math.max(0,L.indexOf(x.sync)),set:v=>{ x.sync=L[Math.round(v)]; updateFX(); },fmt:v=>valTxt(L[Math.round(v)]||x.sync)});
+      else if(kind==='time') slider(box,{tmp:true,key:'fx|'+fxSel+'|delay|time',label:n+' · Temps',min:.03,max:1.5,log:true,get:()=>x.time,set:v=>{ x.time=v; updateFX(); },fmt:F.s}); }
+    params.forEach(([label,p,min,max,log,fmt])=>{ if(p==='rate'&&synced(FX[k])) return;
+      slider(box,{tmp:true,key:'fx|'+fxSel+'|'+k+'|'+p,label:n+' · '+label,min,max,log,get:()=>FX[k][p],set:v=>{ FX[k][p]=v; updateFX(); },fmt:fmt||F.pct}); });
     g.appendChild(box); }); }
 const newBtn=$('newSong'); let armed=null;
 newBtn.onclick=()=>{ if(!armed){ newBtn.classList.add('armed'); newBtn.textContent='Sûr ? Tout sera effacé'; armed=setTimeout(()=>{ armed=null; newBtn.classList.remove('armed'); newBtn.textContent='Nouveau morceau'; },3000); return; }
