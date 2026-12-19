@@ -26,6 +26,8 @@ button,select,input{font:inherit}
 .play.on.count{background:var(--mx);color:#111;font-size:22px;font-weight:800}
 #cin.on{color:var(--mx);border-color:var(--mx)}
 .tempo{display:flex;align-items:center;gap:4px;font-family:var(--mono)}
+#bpm{width:5.2ch;background:transparent;border:1px solid var(--line);color:inherit;border-radius:7px;font:inherit;font-weight:700;text-align:center;padding:3px 2px}
+#bpm:focus{outline:none;border-color:var(--mx,#7bd389)}
 .tempo b{min-width:34px;text-align:center;font-size:16px}
 .sbtn,.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px}
 .sbtn{padding:5px 9px}
@@ -233,7 +235,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 16px 24px;color:var(--muted);fon
   <div class="tr-row">
     <span class="logo">Groove<span>box</span></span>
     <button class="play" id="play" aria-label="Lecture / arrêt">▶</button>
-    <span class="tempo"><button class="sbtn" id="bpmDn" aria-label="Tempo moins">−</button><b id="bpm">100</b><button class="sbtn" id="bpmUp" aria-label="Tempo plus">+</button><button class="sbtn" id="tap">Tap</button><button class="sbtn" id="cin" title="Deux mesures de décompte avant de commencer">1·2·3·4</button></span>
+    <span class="tempo"><button class="sbtn" id="bpmDn" aria-label="Tempo moins">−</button><input id="bpm" type="text" inputmode="decimal" maxlength="5" value="100" aria-label="Tempo en BPM (tape la valeur puis Entrée)" title="Tape le tempo puis Entrée (décimales possibles : 92,5)"><button class="sbtn" id="bpmUp" aria-label="Tempo plus">+</button><button class="sbtn" id="tap">Tap</button><button class="sbtn" id="cin" title="Deux mesures de décompte avant de commencer">1·2·3·4</button></span>
     <span class="beat" id="beat"><i></i><i></i><i></i><i></i></span>
     <select id="tonic" aria-label="Tonique"></select><select id="mode" aria-label="Mode"></select>
     <span class="nowc">Accord : <b id="nowc">–</b></span>
@@ -1351,8 +1353,13 @@ TONICS.forEach(([n],i)=>$('tonic').add(new Option(n,i)));
 Object.entries(MODES).forEach(([k,m])=>{ $('mode').add(new Option(m.n,k)); $('borrow').add(new Option(m.n,k)); });
 Object.entries(STYLES).forEach(([k,s])=>$('style').add(new Option(s.nom,k)));
 $('play').onclick=()=>playing?stop():start(); $('fab').onclick=()=>playing?stop():start();
-const setBpm=v=>{ SONG.bpm=Math.max(50,Math.min(200,Math.round(v))); $('bpm').textContent=SONG.bpm; updateFX(); save(); clearTimeout(setBpm.t); setBpm.t=setTimeout(()=>{ if(typeof renderFx==='function'&&$('fxgrid').children.length) renderFx(); },150); };
+const bpmTxt=v=>(Math.round(v*10)/10).toLocaleString('fr-FR');
+const setBpm=v=>{ SONG.bpm=Math.max(50,Math.min(200,Math.round(v*10)/10)); $('bpm').value=bpmTxt(SONG.bpm); updateFX(); save(); clearTimeout(setBpm.t); setBpm.t=setTimeout(()=>{ if(typeof renderFx==='function'&&$('fxgrid').children.length) renderFx(); },150); };
 $('bpmDn').onclick=()=>setBpm(SONG.bpm-1); $('bpmUp').onclick=()=>setBpm(SONG.bpm+1);
+// tempo tapé au clavier (50 à 200, une décimale possible)
+$('bpm').addEventListener('change',()=>{ const v=parseFloat($('bpm').value.replace(',','.')); if(isFinite(v)) setBpm(v); else $('bpm').value=bpmTxt(SONG.bpm); });
+$('bpm').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('bpm').blur(); } else if(e.key==='Escape'){ $('bpm').value=bpmTxt(SONG.bpm); $('bpm').blur(); } });
+$('bpm').addEventListener('focus',()=>$('bpm').select());
 let taps=[]; $('tap').onclick=()=>{ const n=performance.now(); taps=taps.filter(x=>n-x<2500); taps.push(n); if(taps.length>=3){ const d=(taps[taps.length-1]-taps[0])/(taps.length-1); setBpm(60000/d); } };
 $('tonic').onchange=e=>{ stampGrid(); SONG.tonic=+e.target.value; curChordKey=null; renderChords(); save(); };
 $('mode').onchange=e=>{ stampGrid(); SONG.mode=e.target.value; if(SONG.chords.borrow===SONG.mode){ SONG.chords.borrow=SONG.mode==='ionien'?'eolien':'ionien'; } curChordKey=null; renderChords(); save(); };
@@ -1709,7 +1716,7 @@ window.addEventListener('keyup',e=>{ const v=kdown.get(e.code); if(v==null) retu
 
 /* --- rendu --- */
 function renderScene(){ renderScenes(); renderSeq(); renderGrille(); renderRoll(); $('glen').value=SC().len; $('cpat').value=SC().cpat; curChordKey=null; }
-function renderAll(){ cinUI(); $('bpm').textContent=SONG.bpm; $('tonic').value=SONG.tonic; $('mode').value=SONG.mode; $('kit').value=SONG.kit; $('borrow').value=SONG.chords.borrow;
+function renderAll(){ cinUI(); $('bpm').value=bpmTxt(SONG.bpm); $('tonic').value=SONG.tonic; $('mode').value=SONG.mode; $('kit').value=SONG.kit; $('borrow').value=SONG.chords.borrow;
 $('clead').checked=SONG.chords.lead; $('svib').checked=SONG.synth.vib;
   renderMchips(); renderChords(); renderScene(); renderStrips(); renderFx(); buildKb(); refreshers.forEach(f=>f()); }
 let phEls=[]; // cases allumées par la tête de lecture : on n'éteint que celles-là (pas de recherche dans toute la page)
